@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>طلبات دافور</title>
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16211E;--mus:#DB9A1C;--bg:#E9ECE7;--sf:#F6F7F4;--tx:#16211E;--mu:#55615C;--ln:#C7CEC8;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0F1613;--sf:#19231F;--tx:#EEF1EC;--mu:#9BA7A1;--ln:#2D3A35}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:400 16px/1.7 "IBM Plex Sans Arabic",Tahoma,sans-serif}
+.top{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:var(--ink);color:#F2F0E8}
+.logo{font:700 28px/1 "Reem Kufi",Tahoma,sans-serif;color:var(--mus)}
+main{max-width:900px;margin:0 auto;padding:20px}
+h2{font:700 24px/1.3 "Reem Kufi",Tahoma,sans-serif;margin:0 0 6px}
+.hint{color:var(--mu);font-size:14px;margin:0 0 10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:20px}
+.stats div{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:12px 14px}
+.stats b{display:block;font-size:24px;line-height:1.2}.stats span{color:var(--mu);font-size:14px}
+.box{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:16px;margin-bottom:20px}
+textarea,input,select{width:100%;padding:10px 12px;border:1.5px solid var(--ln);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+textarea{min-height:130px}
+button,.lk{font:inherit;cursor:pointer;border-radius:10px;padding:9px 14px;border:1.5px solid var(--ln);background:none;color:var(--tx);text-decoration:none;display:inline-block}
+.main{background:var(--mus);border-color:var(--mus);color:var(--ink);font-weight:600}
+:focus-visible{outline:3px solid var(--mus);outline-offset:2px}
+.err{color:#C0392B;min-height:1.4em;font-size:14px}
+@media (prefers-color-scheme:dark){.err{color:#FF8A7A}}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}.bar select{width:auto}
+.o{background:var(--sf);border:1px solid var(--ln);border-radius:14px;padding:16px;margin-bottom:12px}
+.oh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.o p{margin:6px 0}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.ctl{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+@media (max-width:560px){.ctl{grid-template-columns:1fr}}
+.tag{display:inline-block;background:#DB9A1C33;border-radius:999px;padding:0 10px;font-size:14px}
+</style>
+</head>
+<body>
+<header class="top"><span class="logo">دافور</span><span>لوحة الطلبات</span></header>
+<main>
+<div class="stats" id="stats"></div>
+
+<div class="box">
+  <h2>إضافة طلب جديد</h2>
+  <p class="hint">انسخ رسالة الطلب كاملة من الواتساب والصقها هنا.</p>
+  <textarea id="paste" placeholder="طلب جديد من متجر دافور&#10;رقم الطلب: DF-12345&#10;..."></textarea>
+  <div class="err" id="err" role="alert"></div>
+  <button class="main" id="add">إضافة الطلب</button>
+</div>
+
+<div class="bar">
+  <select id="flt" aria-label="تصفية حسب الحالة"></select>
+  <button id="csv">تصدير CSV</button>
+  <button id="bak">نسخة احتياطية</button>
+  <button id="rst">استعادة نسخة</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</div>
+<div id="list"></div>
+<p class="hint" id="note">الطلبات تُحفظ في متصفح هذا الجهاز فقط. خذ نسخة احتياطية من وقت لآخر، واستخدم نفس المتصفح دائماً.</p>
+</main>
+<script>
+(function(){
+var KEY='dafor_orders',ST=['بانتظار الإيصال','تم استلام الإيصال','تم الشحن','تم التسليم','ملغي'],COL=['برتقالي','أسود','رمادي'],MAX=10;
+var $=function(i){return document.getElementById(i)};
+var orders=load(),flt='all',delArm=null;
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return []}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(orders))}catch(e){$('note').textContent='تنبيه: المتصفح يمنع الحفظ، فالطلبات ستضيع عند إغلاق الصفحة. صدّر نسخة احتياطية.'}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]})}
+function money(n){return n.toLocaleString('en')+' ر.س'}
+function dt(t){var d=new Date(t);return d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
+function intl(p){p=String(p).replace(/\D/g,'');return p.indexOf('05')===0?'966'+p.slice(1):p}
+
+function parse(t){
+  var g=function(k){var m=t.match(new RegExp(k+'\\s*:\\s*([^\\n]+)'));return m?m[1].trim():''};
+  var id=g('رقم الطلب');if(!id)return null;
+  var items=[],re=/موقد دافور\s+(\S+)\s*[×xX]\s*(\d+)/g,m;
+  while((m=re.exec(t)))items.push({c:m[1],q:+m[2]});
+  var s=g('المبلغ').match(/[\d,]+/);
+  return {id:id,name:g('الاسم'),phone:g('الجوال'),city:g('المدينة'),addr:g('العنوان'),map:g('الموقع'),items:items,sum:s?parseInt(s[0].replace(/,/g,''),10):0,st:0,track:'',at:Date.now()};
+}
+function reply(o){
+  var h='هلا '+o.name+'، ';
+  if(o.st===0)return h+'وصلنا طلبك '+o.id+'. نحتاج إيصال التحويل عشان نعتمد الطلب.';
+  if(o.st===1)return h+'استلمنا إيصال التحويل وجاري تجهيز طلبك '+o.id+'. شكراً لك.';
+  if(o.st===2)return h+'تم شحن طلبك '+o.id+' عبر ريد بوكس.'+(o.track?' رقم التتبع: '+o.track:'');
+  if(o.st===3)return h+'شكراً لتسوقك من دافور، نتمنى أن الموقد ينال إعجابك.';
+  return h+'تم إلغاء طلبك '+o.id+'.';
+}
+function stats(){
+  var live=orders.filter(function(o){return o.st!==4}),paid=orders.filter(function(o){return o.st>=1&&o.st<=3});
+  var rev=paid.reduce(function(a,o){return a+o.sum},0);
+  var h='<div><b>'+orders.length+'</b><span>كل الطلبات</span></div><div><b>'+orders.filter(function(o){return o.st===0}).length+'</b><span>بانتظار الإيصال</span></div><div><b>'+orders.filter(function(o){return o.st===1}).length+'</b><span>جاهزة للشحن</span></div><div><b>'+money(rev)+'</b><span>مبيعات مؤكدة</span></div>';
+  COL.forEach(function(c){var u=0;live.forEach(function(o){o.items.forEach(function(i){if(i.c===c)u+=i.q})});h+='<div><b>'+Math.max(0,MAX-u)+'</b><span>متبقي: '+c+'</span></div>'});
+  $('stats').innerHTML=h;
+}
+function list(){
+  var a=orders.filter(function(o){return flt==='all'||o.st===+flt});
+  if(!a.length){$('list').innerHTML='<p class="hint">لا توجد طلبات هنا بعد.</p>';return}
+  $('list').innerHTML=a.map(function(o){
+    var map=/^https?:\/\/\S+$/.test(o.map)?'<a class="lk" target="_blank" rel="noopener" href="'+esc(o.map)+'">فتح الموقع</a>':'';
+    var wa='<a class="lk" target="_blank" rel="noopener" href="https://wa.me/'+esc(intl(o.phone))+'?text='+encodeURIComponent(reply(o))+'">رد على الزبون</a>';
+    var opts=ST.map(function(s,i){return '<option value="'+i+'"'+(i===o.st?' selected':'')+'>'+s+'</option>'}).join('');
+    return '<article class="o" data-id="'+esc(o.id)+'"><div class="oh"><b>'+esc(o.id)+'</b><span class="hint">'+dt(o.at)+'</span></div>'+
+    '<p><b>'+esc(o.name)+'</b> · <span dir="ltr">'+esc(o.phone)+'</span><br>'+esc(o.city)+' · '+esc(o.addr)+'</p>'+
+    '<p>'+o.items.map(function(i){return '<span class="tag">'+esc(i.c)+' × '+i.q+'</span>'}).join(' ')+' &nbsp;<b>'+money(o.sum)+'</b></p>'+
+    '<div class="acts">'+map+wa+'</div>'+
+    '<div class="ctl"><select data-f="st" aria-label="حالة الطلب">'+opts+'</select><input data-f="track" value="'+esc(o.track)+'" placeholder="رقم تتبع ريد بوكس" aria-label="رقم التتبع"><button data-f="del">'+(delArm===o.id?'تأكيد الحذف؟':'حذف')+'</button></div></article>';
+  }).join('');
+}
+function draw(){stats();list()}
+function dl(name,text,type){var b=new Blob([text],{type:type}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+
+$('flt').innerHTML='<option value="all">كل الحالات</option>'+ST.map(function(s,i){return '<option value="'+i+'">'+s+'</option>'}).join('');
+$('flt').onchange=function(){flt=this.value;list()};
+$('add').onclick=function(){
+  var o=parse($('paste').value);
+  if(!o){$('err').textContent='ما لقيت رقم الطلب. انسخ الرسالة كاملة من الواتساب.';return}
+  if(orders.some(function(x){return x.id===o.id})){$('err').textContent='هذا الطلب مضاف من قبل.';return}
+  if(!o.items.length||!o.sum)$('err').textContent='أُضيف الطلب، لكن راجع المنتجات والمبلغ في الرسالة الأصلية.';else $('err').textContent='';
+  orders.unshift(o);save();$('paste').value='';draw();
+};
+$('list').addEventListener('change',function(e){
+  var f=e.target.dataset.f,c=e.target.closest('.o');if(!f||!c)return;
+  var o=orders.filter(function(x){return x.id===c.dataset.id})[0];
+  if(f==='st'){o.st=+e.target.value;save();draw()}
+  else if(f==='track'){o.track=e.target.value.trim();save();draw()}
+});
+$('list').addEventListener('click',function(e){
+  if(e.target.dataset.f!=='del')return;
+  var id=e.target.closest('.o').dataset.id;
+  if(delArm===id){orders=orders.filter(function(x){return x.id!==id});delArm=null;save();draw()}
+  else{delArm=id;list()}
+});
+$('csv').onclick=function(){
+  var q=function(v){return '"'+String(v).replace(/"/g,'""')+'"'};
+  var rows=[['رقم الطلب','التاريخ','الحالة','الاسم','الجوال','المدينة','العنوان','الموقع','المنتجات','المبلغ','رقم التتبع']].concat(orders.map(function(o){return [o.id,dt(o.at),ST[o.st],o.name,o.phone,o.city,o.addr,o.map,o.items.map(function(i){return i.c+'×'+i.q}).join(' + '),o.sum,o.track]}));
+  dl('dafor-orders.csv','\ufeff'+rows.map(function(r){return r.map(q).join(',')}).join('\n'),'text/csv;charset=utf-8');
+};
+$('bak').onclick=function(){dl('dafor-backup.json',JSON.stringify(orders),'application/json')};
+$('rst').onclick=function(){$('file').click()};
+$('file').onchange=function(){
+  var f=this.files[0];if(!f)return;var r=new FileReader();
+  r.onload=function(){try{var a=JSON.parse(r.result);if(!Array.isArray(a))throw 0;
+    a.forEach(function(o){if(o&&o.id&&Array.isArray(o.items)&&!orders.some(function(x){return x.id===o.id}))orders.push(o)});
+    orders.sort(function(x,y){return y.at-x.at});save();draw();$('err').textContent='تمت الاستعادة.'}catch(e){$('err').textContent='الملف غير صالح.'}};
+  r.readAsText(f);this.value='';
+};
+draw();
+})();
+</script>
+</body>
+</html>
